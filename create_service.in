@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# $Id: create_service.in,v 1.67 2026-01-06 17:24:53+05:30 Cprogrammer Exp mbhangui $
+# $Id: create_service.in,v 1.68 2026-07-11 23:13:57+05:30 Cprogrammer Exp mbhangui $
 #
 
 check_update_if_diff()
@@ -379,13 +379,23 @@ add_service()
 		echo ""
 		echo "exec 2>&1"
 		echo ""
-		echo "@pistoplibexecdir@/backup"
-		echo "if [ -x $MDRIVE/bin/boot_sound ] ; then"
-		echo "  $MDRIVE/bin/boot_sound >/dev/null 2>&1"
-		echo "fi"
 		echo "systemctl status mpd >/dev/null 2>&1"
 		echo "if [ \$? -ne 0 ] ; then"
 		echo "  systemctl start mpd"
+		echo "  if [ \$? -eq 0 ] ; then"
+		echo "    echo \"mpd ready to service satellites\""
+		echo "  else"
+		echo "    echo \"mpd startup failed\""
+		echo "    sleep 5"
+		echo "    exit 0"
+		echo "  fi"
+		echo "fi"
+		echo ""
+		echo "echo \"Backing up configuration\""
+		echo "@pistoplibexecdir@/backup"
+		echo ""
+		echo "if [ -x $MDRIVE/bin/boot_sound ] ; then"
+		echo "  $MDRIVE/bin/boot_sound >/dev/null 2>&1"
 		echo "fi"
 		echo ""
 		echo "@pistoplibexecdir@/host_status \\\"3 0 3:\$(uname -n) PowerOn\\\""
@@ -586,7 +596,7 @@ notifyfifo=""
 prog_args="$0 $*"
 SYSTEM=$(uname -s)
 MDRIVE=""
-RCSID="# \$Id: create_service.in,v 1.67 2026-01-06 17:24:53+05:30 Cprogrammer Exp mbhangui $"
+RCSID="# \$Id: create_service.in,v 1.68 2026-07-11 23:13:57+05:30 Cprogrammer Exp mbhangui $"
 
 [ -f /etc/mpd.conf ] && music_dir=$(get_mpd_conf_value music_dir) || music_dir=""
 while test $# -gt 0; do
@@ -673,6 +683,9 @@ while test $# -gt 0; do
 done
 #
 # $Log: create_service.in,v $
+# Revision 1.68  2026-07-11 23:13:57+05:30  Cprogrammer
+# updated fserver run file to quit of mpd startup fail
+#
 # Revision 1.67  2026-01-06 17:24:53+05:30  Cprogrammer
 # check for empty pid in shutdown script
 #
