@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# $Id: create_service.in,v 1.69 2026-07-12 00:34:59+05:30 Cprogrammer Exp mbhangui $
+# $Id: create_service.in,v 1.70 2026-07-23 00:50:23+05:30 Cprogrammer Exp mbhangui $
 #
 
 check_update_if_diff()
@@ -250,7 +250,7 @@ add_service()
 			check_update_if_diff $servicedir/$service_name/variables/UPGRADE \
 				"ucspi-tcp mpdev libqmail libdkim2 libsrs2 indimail-mini daemontools pistop mpd" \
 				"upmpdcli upmpdcli-config upmpdcli-radios libnpupnp1 libnpupnp1-dev libupnpp6" \
-				"libupnpp6-dev raspotify"
+				"libupnpp6-dev audio-selector librespot squeezelite shairport-sync"
 
 		fi
 		if [ ! -f $servicedir/$service_name/variables/INTERVAL ] ; then
@@ -605,7 +605,7 @@ notifyfifo=""
 prog_args="$0 $*"
 SYSTEM=$(uname -s)
 MDRIVE=""
-RCSID="# \$Id: create_service.in,v 1.69 2026-07-12 00:34:59+05:30 Cprogrammer Exp mbhangui $"
+RCSID="# \$Id: create_service.in,v 1.70 2026-07-23 00:50:23+05:30 Cprogrammer Exp mbhangui $"
 
 [ -f /etc/mpd.conf ] && music_dir=$(get_mpd_conf_value music_dir) || music_dir=""
 while test $# -gt 0; do
@@ -692,6 +692,9 @@ while test $# -gt 0; do
 done
 #
 # $Log: create_service.in,v $
+# Revision 1.70  2026-07-23 00:50:23+05:30  Cprogrammer
+# added audio-selector librespot squeezelite shairport-sync to updgrade list
+#
 # Revision 1.69  2026-07-12 00:34:59+05:30  Cprogrammer
 # update mpd startup message
 # make MDRIVE ready before mpd startup
