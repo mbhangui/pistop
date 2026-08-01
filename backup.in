@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# $Id: backup.in,v 1.9 2024-07-08 08:08:46+05:30 Cprogrammer Exp mbhangui $
+# $Id: backup.in,v 1.10 2026-08-01 22:21:41+05:30 Cprogrammer Exp mbhangui $
 #
 HOST=$(uname -n)
 if [ -z "$DEST" ] ; then
@@ -24,8 +24,10 @@ if [ -n "$BACKUP" -a -n "$DEST" ] ; then
 			mkdir -p $DEST/backup/$HOST"$d"
 		fi
 		if [ -n "$RSYNC_OPTIONS" ] ; then
-			rsync "$RSYNC_OPTIONS" --delete $i $DEST/backup/$HOST"$d"
+			echo rsync $RSYNC_OPTIONS --delete $i $DEST/backup/$HOST"$d"
+			rsync $RSYNC_OPTIONS --delete $i $DEST/backup/$HOST"$d"
 		else
+			echo rsync -alptgomHE --delete $i $DEST/backup/$HOST"$d"
 			rsync -alptgomHE --delete $i $DEST/backup/$HOST"$d"
 		fi
 		echo "backup done for $i rsync status=$?"
@@ -34,6 +36,9 @@ fi
 exit 0
 #
 # $Log: backup.in,v $
+# Revision 1.10  2026-08-01 22:21:41+05:30  Cprogrammer
+# fixed rsync when RSYNC_OPTIONS was set
+#
 # Revision 1.9  2024-07-08 08:08:46+05:30  Cprogrammer
 # display rsync status on exit
 #
