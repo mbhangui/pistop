@@ -130,9 +130,9 @@ echo -n "Build RPM for pistop-"$version"-1."$release" (Y/N) - "
 read key
 if [ " $key" = " Y" -o " $key" = " y" ] ; then
 	tmprel=`cat pistop/conf-release 2>/dev/null`
-	if [ ! " $tmprel" = " 1.$release" ] ; then
+	if [ ! " $tmprel" = " $release" ] ; then
 		cd pistop
-		echo 1.$release > conf-release
+		echo $release > conf-release
 		make -s pistop.spec
 		cp pistop.spec /tmp
 		make -C debian -s
@@ -150,6 +150,7 @@ if [ " $key" = " Y" -o " $key" = " y" ] ; then
 	fi
 	if [ $? -eq 0 ] ; then
 		/bin/rm /tmp/pistop.spec
+		echo $rpmbuild/RPMS/$build_arch/pistop-"$version"-"1.$release".$dist.$build_arch.rpm
 		rpm --addsign $rpmbuild/RPMS/$build_arch/pistop-"$version"-"1.$release".$dist.$build_arch.rpm
 		echo -n "RPM lint for pistop-"$version"-1."$release" (Y/N) - "
 		read key
