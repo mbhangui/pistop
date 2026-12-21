@@ -104,6 +104,9 @@ Release 1.1 Start 30/06/2022 End --/--/----
 61. create_service: make MDRIVE ready before mpd startup
 - 01/08/2026
 62. backup: fix RSYNC_OPTIONS
+- 21/12/2026
+63. pistopstart: handle MDrive mounted by systemd (/etc/fstab entry for
+    MDrive)
 
 * Thu Jun 30 2022 18:10:06 IST Manvendra Bhangui <pistop@indimail.org> 1.0-1.1%{?dist}
 Release 1.0 Start 28/08/2020 End 30/06/2022

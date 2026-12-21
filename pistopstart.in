@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# $Id: pistopstart.in,v 1.22 2025-11-18 08:34:51+05:30 Cprogrammer Exp mbhangui $
+# $Id: pistopstart.in,v 1.23 2026-12-21 20:45:28+05:30 Cprogrammer Exp mbhangui $
 #
 
 systemctl=$(which systemctl)
@@ -22,12 +22,37 @@ get_mpd_conf_value()
 
 get_mdrive()
 {
-	d1=$(grep -v '^#' @sysconfdir@/auto.master.d/mpd.autofs|awk '{print $1}')
-	d2=$(grep -v '^#' @sysconfdir@/auto.master.d/mpd.autofs|awk '{print $2}')
-	if [ -n "$d2" ] ; then
-		d3=$(grep -v '^#' $d2|awk '{print $1}')
-		echo "$d1/$d3"
+	if [ -f @sysconfdir@/auto.master.d/mpd.autofs ] ; then
+		d1=$(grep -v '^#' @sysconfdir@/auto.master.d/mpd.autofs | awk '{print $1}')
+		d2=$(grep -v '^#' @sysconfdir@/auto.master.d/mpd.autofs | awk '{print $2}')
+		if [ -n "$d2" -a -f "$d2" ] ; then
+			d3=$(grep -v '^#' "$d2" | awk '{print $1}')
+			echo "$d1/$d3"
+			return 0
+		fi
 	fi
+	if [ -f /etc/fstab ] ; then
+		d1=$(awk '!/^[[:space:]]*#/ && $2 ~ /\/MDrive$/ {print $2; exit}' /etc/fstab)
+		if [ -n "$d1" ] ; then
+			echo "$d1"
+			return 0
+		fi
+	fi
+	d1=$(get_mpd_conf_value music_directory)
+	if [ -n "$d1" ] ; then
+		echo "$d1" | sed -e 's{/Music${{'
+		return 0
+	fi
+}
+
+get_systemd_automount_unit()
+{
+	[ -z "$systemctl" -o ! -x "$systemctl" -o -z "$MDRIVE" ] && return 1
+	esc=$(systemd-escape -p "$MDRIVE" 2>/dev/null)
+	[ -z "$esc" ] && return 1
+	$systemctl list-unit-files "${esc}.automount" >/dev/null 2>&1 || return 1
+	echo "${esc}.automount"
+	return 0
 }
 
 stop()
@@ -42,7 +67,7 @@ stop()
 		while true
 		do
 			echo "Stopping mpd.service"
-			if [ -n $systemctl ] ; then
+			if [ -n "$systemctl" -a -x "$systemctl" ] ; then
 				echo "$systemctl stop mpd.service mpd.socket"
 				$systemctl stop mpd.service mpd.socket
 			elif [ -d $servicedir/mpd ] ; then
@@ -57,7 +82,7 @@ stop()
 			sleep 1
 		done
 	fi
-	if [ -n "$MDRIVE" ] ; then
+	if [ -n "$MDRIVE" -a -n "$FORCE_UMOUNT" ] ; then
 		count=1
 		if [ -x $HOME/.pistop/pre_unmount ] ; then
 			echo "Executing user command pre_unmount"
@@ -65,7 +90,7 @@ stop()
 		fi
 		while true
 		do
-			if [ -n "$POWER_OFF" -a -n "$FORCE_UMOUNT" ] ; then
+			if [ -n "$POWER_OFF" ] ; then
 				if [ $count -eq 1 ] ; then
 					echo "Force Unmounting MDrive with lazy option"
 				fi
@@ -100,16 +125,18 @@ stop()
 			$HOME/.pistop/post_unmount
 		fi
 	fi
-	if [ -x $systemctl ] ; then
-		while true
-		do
-			echo "$systemctl stop autofs.service"
-			$systemctl stop autofs.service
-			if [ $? -eq 0 ] ; then
-				echo "stopped autofs"
-				break
-			fi
-		done
+	if [ -n "$systemctl" -a -x "$systemctl" ] ; then
+		if ! get_systemd_automount_unit >/dev/null ; then
+			while true
+			do
+				echo "$systemctl stop autofs.service"
+				$systemctl stop autofs.service
+				if [ $? -eq 0 ] ; then
+					echo "stopped autofs"
+					break
+				fi
+			done
+		fi
 	elif [ -x /bin/launchctl ] ; then
 		while true
 		do
@@ -176,8 +203,10 @@ give_up()
 	echo "Giving up..."
 	echo "svc -dx /service/fclient"
 	svc -dx /service/fclient
-	echo "$systemctl stop autofs"
-	$systemctl stop autofs
+	if [ -n "$systemctl" -a -x "$systemctl" ] && ! get_systemd_automount_unit >/dev/null ; then
+		echo "$systemctl stop autofs"
+		$systemctl stop autofs
+	fi
 	echo "umount $MDRIVE"
 	umount $MDRIVE
 }
@@ -191,13 +220,22 @@ start()
 	autofs_was_down=0
 	mdrive_mounted=0
 	echo "Initializing $(uname -n) MDRIVE [$MDRIVE] localtime $(date)" 1>&7 # running under tcpclient
+	automount_unit=$(get_systemd_automount_unit)
 	while true
 	do
 		# 1. we assume we are running on Linux mostly
 		# 2. If on mac/freebsd, we assume autofs has been setup
-		if [ -x $systemctl ] ; then
-			$systemctl status autofs.service >/dev/null 2>&1
-			if [ $? -ne 0 ] ; then
+		if [ -n "$systemctl" -a -x "$systemctl" ] ; then
+			if [ -n "$automount_unit" ] ; then
+				$systemctl is-active --quiet "$automount_unit"
+				rc=$?
+				svc_name="$automount_unit"
+			else
+				$systemctl status autofs.service >/dev/null 2>&1
+				rc=$?
+				svc_name="autofs.service"
+			fi
+			if [ $rc -ne 0 ] ; then
 				if [ $count -eq 60 ] ; then
 					give_up
 					break
@@ -208,8 +246,8 @@ start()
 				fi
 				count=`expr $count + 1`
 				autofs_was_down=1
-				echo "$systemctl start autofs.service"
-				$systemctl start autofs.service
+				echo "$systemctl start $svc_name"
+				$systemctl start "$svc_name"
 				sleep 1
 				continue
 			else
@@ -315,6 +353,9 @@ esac
 
 #
 # $Log: pistopstart.in,v $
+# Revision 1.23  2026-12-21 20:45:28+05:30  Cprogrammer
+# handle MDrive mounted by systemd (/etc/fstab entry for MDrive)
+#
 # Revision 1.22  2025-11-18 08:34:51+05:30  Cprogrammer
 # display umount error in logs
 #
